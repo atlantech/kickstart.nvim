@@ -891,6 +891,30 @@ do
       preset = 'default',
       ['<C-space>'] = false,
       ['<C-l>'] = { 'show', 'show_documentation', 'hide_documentation' },
+      -- Scroll noice's signature/hover popup first, then blink's docs, then fall back
+      ['<C-f>'] = {
+        function() return require('noice.lsp').scroll(4) end,
+        'scroll_documentation_down',
+        'fallback',
+      },
+      ['<C-b>'] = {
+        function() return require('noice.lsp').scroll(-4) end,
+        'scroll_documentation_up',
+        'fallback',
+      },
+      -- <C-k> toggles noice's signature popup (blink's own signature is disabled)
+      ['<C-k>'] = {
+        function()
+          local docs = require('noice.lsp.docs')
+          local msg = docs.get 'signature'
+          if msg:win() then
+            docs.hide(msg)
+          else
+            require('noice.lsp').signature()
+          end
+          return true
+        end,
+      },
 
       -- For more advanced Luasnip keymaps (e.g. selecting choice nodes, expansion) see:
       --    https://github.com/L3MON4D3/LuaSnip?tab=readme-ov-file#keymaps
@@ -903,9 +927,34 @@ do
     },
 
     completion = {
-      -- By default, you may press `<c-space>` to show the documentation.
-      -- Optionally, set `auto_show = true` to show the documentation after a delay.
-      documentation = { auto_show = false, auto_show_delay_ms = 500 },
+      documentation = { auto_show = true, auto_show_delay_ms = 0 },
+      ghost_text = { enabled = true },
+      menu = {
+        draw = {
+          columns = { { 'kind_icon', gap = 1 }, { 'label', 'label_description', gap = 1 }, { 'kind' } },
+          components = {
+            kind_icon = {
+              text = function(ctx)
+                local icon = ctx.kind_icon
+                if ctx.source_name == 'Path' then
+                  local dev_icon = require('nvim-web-devicons').get_icon(ctx.label)
+                  if dev_icon then icon = dev_icon end
+                else
+                  icon = require('lspkind').symbolic(ctx.kind, { mode = 'symbol' })
+                end
+                return icon .. ctx.icon_gap
+              end,
+              highlight = function(ctx)
+                if ctx.source_name == 'Path' then
+                  local dev_icon, dev_hl = require('nvim-web-devicons').get_icon(ctx.label)
+                  if dev_icon then return dev_hl end
+                end
+                return ctx.kind_hl
+              end,
+            },
+          },
+        },
+      },
     },
 
     sources = {
@@ -923,8 +972,9 @@ do
     -- See `:help blink-cmp-config-fuzzy` for more information
     fuzzy = { implementation = 'lua' },
 
-    -- Shows a signature help window while you type arguments for a function
-    signature = { enabled = true },
+    -- Signature help is handled by noice.nvim (richer docs); disable blink's
+    -- signature window to avoid duplicate popups. Scroll it with <C-f>/<C-b>.
+    signature = { enabled = false },
   }
 end
 
