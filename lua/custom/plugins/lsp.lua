@@ -6,6 +6,9 @@ vim.lsp.enable 'gdscript'
 
 local function root_pattern(patterns)
   return function(bufnr, on_dir)
+    -- gopls only accepts file URIs. Git revision buffers have their own schemes.
+    if not vim.startswith(vim.uri_from_bufnr(bufnr), 'file:') then return end
+
     local root = vim.fs.root(bufnr, patterns)
     if root then on_dir(root) end
   end
